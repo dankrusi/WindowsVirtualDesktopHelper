@@ -6,6 +6,8 @@ pub enum Action {
     Backward,
     Previous,
     Desktop(usize),
+    /// Move the foreground window to the desktop the inner action would switch to.
+    MoveWindow(Box<Action>),
 }
 impl Action {
     pub fn parse(s: &str) -> Result<Self, String> {
@@ -14,14 +16,20 @@ impl Action {
             "desktopforward" => Ok(Self::Forward),
             "desktopbackward" => Ok(Self::Backward),
             "previousdesktop" => Ok(Self::Previous),
-            _ => s
-                .strip_prefix("desktop")
-                .and_then(|s| s.parse::<usize>().ok())
-                .filter(|n| *n > 0)
-                .map(|n| Self::Desktop(n - 1))
-                .ok_or_else(|| {
-                    crate::i18n::format("unknown-action", &[("action", (s).to_string().into())])
-                }),
+            _ => match s.strip_prefix("movewindowto") {
+                Some(rest) => Self::parse(rest)
+                    .ok()
+                    .filter(|target| !matches!(target, Self::MoveWindow(_)))
+                    .map(|target| Self::MoveWindow(Box::new(target))),
+                None => s
+                    .strip_prefix("desktop")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .filter(|n| *n > 0)
+                    .map(|n| Self::Desktop(n - 1)),
+            }
+            .ok_or_else(|| {
+                crate::i18n::format("unknown-action", &[("action", (s).to_string().into())])
+            }),
         }
     }
 }
@@ -70,6 +78,11 @@ pub fn parse(s: &str) -> Result<Binding, String> {
         text: s.into(),
     })
 }
+/// With Num Lock on, Windows turns Shift + number pad digits into navigation
+/// keys (End, Down, ...) and reports Shift as released, so such hotkeys never fire.
+pub fn numpad_available(modifiers: &str) -> bool {
+    !modifiers.to_lowercase().contains("shift")
+}
 pub fn bindings(s: &Settings) -> Result<Vec<Binding>, String> {
     let mut list = Vec::new();
     for (k, v) in s.merged() {
@@ -81,25 +94,38 @@ pub fn bindings(s: &Settings) -> Result<Vec<Binding>, String> {
         ("useHotKeyToJumpToPreviousDesktop", "PreviousDesktop"),
         ("useHotKeyToSwitchDesktopForward", "DesktopForward"),
         ("useHotKeyToSwitchDesktopBackward", "DesktopBackward"),
+        ("useHotKeyToMoveWindowForward", "MoveWindowToDesktopForward"),
+        (
+            "useHotKeyToMoveWindowBackward",
+            "MoveWindowToDesktopBackward",
+        ),
     ] {
         let k = format!("feature.{feature}");
         if s.bool(&k) {
             list.push(format!("{} = {action}", s.get(&format!("{k}.hotkey"))));
         }
     }
-    let k = "feature.useHotKeyToJumpToDesktopNumber";
-    if s.bool(k) {
+    for (k, action) in [
+        ("feature.useHotKeyToJumpToDesktopNumber", "Desktop"),
+        (
+            "feature.useHotKeyToMoveWindowToDesktopNumber",
+            "MoveWindowToDesktop",
+        ),
+    ] {
+        if !s.bool(k) {
+            continue;
+        }
+        let modifiers = s.get(&format!("{k}.hotkey"));
         for n in 1..=9 {
             for (suffix, prefix) in [
                 ("useDigits", "D"),
                 ("useNumpadDigits", "NumPad"),
                 ("useFunctionKeys", "F"),
             ] {
-                if s.bool(&format!("{k}.{suffix}")) {
-                    list.push(format!(
-                        "{} + {prefix}{n} = Desktop{n}",
-                        s.get(&format!("{k}.hotkey"))
-                    ));
+                if s.bool(&format!("{k}.{suffix}"))
+                    && (prefix != "NumPad" || numpad_available(modifiers))
+                {
+                    list.push(format!("{modifiers} + {prefix}{n} = {action}{n}"));
                 }
             }
         }
@@ -296,5 +322,56 @@ mod tests {
         assert!(parse("Alt + A + B = Desktop1").is_err());
         assert!(parse("A = Desktop1").is_err());
         assert!(parse("Alt + A = Desktop0").is_err());
+        assert_eq!(
+            parse("Ctrl + Shift + D3 = MoveWindowToDesktop3")
+                .unwrap()
+                .action,
+            Action::MoveWindow(Box::new(Action::Desktop(2)))
+        );
+        assert_eq!(
+            Action::parse("MoveWindowToDesktopForward"),
+            Ok(Action::MoveWindow(Box::new(Action::Forward)))
+        );
+        assert_eq!(
+            Action::parse("MoveWindowToPreviousDesktop"),
+            Ok(Action::MoveWindow(Box::new(Action::Previous)))
+        );
+        assert!(parse("Alt + A = MoveWindowToDesktop0").is_err());
+        assert!(parse("Alt + A = MoveWindowTo3").is_err());
+        assert!(parse("Alt + A = MoveWindowToMoveWindowToDesktop1").is_err());
+    }
+    #[test]
+    fn move_window_number_shortcuts() {
+        let mut s = Settings {
+            config: Default::default(),
+            arguments: Default::default(),
+            path: Default::default(),
+        };
+        assert!(bindings(&s).unwrap().is_empty());
+        s.set("feature.useHotKeyToMoveWindowToDesktopNumber", "true");
+        let list = bindings(&s).unwrap();
+        // Ctrl + Shift registers the number row only; Shift + number pad never fires.
+        assert_eq!(list.len(), 9);
+        assert_eq!(list[0].modifiers, MOD_CONTROL | MOD_SHIFT);
+        assert_eq!(
+            list[0].action,
+            Action::MoveWindow(Box::new(Action::Desktop(0)))
+        );
+        s.set(
+            "feature.useHotKeyToMoveWindowToDesktopNumber.hotkey",
+            "Ctrl + Alt",
+        );
+        assert_eq!(bindings(&s).unwrap().len(), 18);
+        s.set(
+            "feature.useHotKeyToMoveWindowToDesktopNumber.hotkey",
+            "Ctrl + Shift",
+        );
+        // Equal modifiers for jumping and moving are rejected, not silently shadowed.
+        s.set("feature.useHotKeyToJumpToDesktopNumber", "true");
+        s.set(
+            "feature.useHotKeyToJumpToDesktopNumber.hotkey",
+            "Ctrl + Shift",
+        );
+        assert!(bindings(&s).is_err());
     }
 }

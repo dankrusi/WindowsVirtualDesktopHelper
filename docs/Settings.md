@@ -124,15 +124,25 @@ If Explorer restarts or its desktop service is temporarily unavailable, the help
 | feature.showDesktopStatusOverlay.position | ``"topcenter"`` |  |
 | feature.useHotKeyToJumpToDesktopNumber | ``false`` |  |
 | feature.useHotKeyToJumpToDesktopNumber.useDigits | ``true`` | If enabled, the Jump To Desktop feature registers the Keyboard digits |
-| feature.useHotKeyToJumpToDesktopNumber.useNumpadDigits | ``true`` | If enabled, the Jump To Desktop feature registers the Numpad digits |
+| feature.useHotKeyToJumpToDesktopNumber.useNumpadDigits | ``true`` | If enabled, the Jump To Desktop feature registers the Numpad digits. Skipped when the modifier keys include Shift. |
 | feature.useHotKeyToJumpToDesktopNumber.useFunctionKeys | ``false`` | If enabled, the Jump To Desktop feature registers the corresponding Function keys |
 | feature.useHotKeyToJumpToDesktopNumber.hotkey | ``"Alt"`` |  |
+| feature.useHotKeyToMoveWindowToDesktopNumber | ``false`` | Moves the active window to desktops 1–9 with the modifier keys below plus a number key. |
+| feature.useHotKeyToMoveWindowToDesktopNumber.useDigits | ``true`` | If enabled, the Move Window feature registers the Keyboard digits |
+| feature.useHotKeyToMoveWindowToDesktopNumber.useNumpadDigits | ``true`` | If enabled, the Move Window feature registers the Numpad digits. Skipped when the modifier keys include Shift. |
+| feature.useHotKeyToMoveWindowToDesktopNumber.useFunctionKeys | ``false`` | If enabled, the Move Window feature registers the corresponding Function keys |
+| feature.useHotKeyToMoveWindowToDesktopNumber.hotkey | ``"Ctrl + Shift"`` | Modifier keys for the Move Window feature. The resulting shortcuts must not equal other shortcuts, such as the Jump To Desktop ones. |
 | feature.useHotKeyToJumpToPreviousDesktop | ``false`` | Enable a hotkey to return to the most recently used desktop. Repeated presses toggle between the two most recent desktops. |
 | feature.useHotKeyToJumpToPreviousDesktop.hotkey | ``"Alt + Tilde"`` | Shortcut for the most recent desktop. The Settings UI offers Tab or backtick (Tilde); custom keys can be set here. |
 | feature.useHotKeyToSwitchDesktopForward | ``false`` |  |
 | feature.useHotKeyToSwitchDesktopForward.hotkey | ``"Alt + Right"`` |  |
 | feature.useHotKeyToSwitchDesktopBackward | ``false`` |  |
 | feature.useHotKeyToSwitchDesktopBackward.hotkey | ``"Alt + Left"`` |  |
+| feature.useHotKeyToMoveWindowForward | ``false`` | Moves the active window one desktop to the right. |
+| feature.useHotKeyToMoveWindowForward.hotkey | ``"Ctrl + Shift + Win + Right"`` |  |
+| feature.useHotKeyToMoveWindowBackward | ``false`` | Moves the active window one desktop to the left. |
+| feature.useHotKeyToMoveWindowBackward.hotkey | ``"Ctrl + Shift + Win + Left"`` |  |
+| feature.followMovedWindow | ``false`` | After a move shortcut, switch to the window's new desktop. |
 | feature.showDesktopNumberInIconTray | ``true`` |  |
 | feature.showDesktopNumberInIconTray.clickToOpenTaskView | ``true`` |  |
 | feature.showDesktopNameInIconTray | ``false`` |  |

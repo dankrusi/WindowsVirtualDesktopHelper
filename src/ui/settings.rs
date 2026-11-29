@@ -482,6 +482,11 @@ impl SettingsUi {
         !self.settings.arguments.contains_key(key) && self.active(key)
     }
     fn active(&self, key: &str) -> bool {
+        if key.strip_suffix(".useNumpadDigits").is_some_and(|feature| {
+            !crate::hotkeys::numpad_available(self.settings.get(&format!("{feature}.hotkey")))
+        }) {
+            return false;
+        }
         if key == "feature.showDesktopNumberInIconTray.clickToOpenTaskView" {
             return self.settings.bool("feature.showDesktopNumberInIconTray")
                 || self.settings.bool("feature.showDesktopNameInIconTray");
@@ -497,9 +502,12 @@ impl SettingsUi {
                 "feature.showDesktopSwitchOverlay",
                 "feature.showDesktopStatusOverlay",
                 "feature.useHotKeyToJumpToDesktopNumber",
+                "feature.useHotKeyToMoveWindowToDesktopNumber",
                 "feature.useHotKeyToJumpToPreviousDesktop",
                 "feature.useHotKeyToSwitchDesktopForward",
                 "feature.useHotKeyToSwitchDesktopBackward",
+                "feature.useHotKeyToMoveWindowForward",
+                "feature.useHotKeyToMoveWindowBackward",
             ]
             .into_iter()
             .find(|p| key.strip_prefix(p).is_some_and(|s| s.starts_with('.')))
@@ -653,6 +661,13 @@ impl SettingsUi {
             .on_toggled(c.callback(move |v: bool| Message::Set(key, v.to_string())))
             .automation_name(title)
             .into()
+    }
+    fn numpad_description(&self, feature: &str) -> &str {
+        if crate::hotkeys::numpad_available(self.settings.get(&format!("{feature}.hotkey"))) {
+            crate::i18n::text("use-the-1-9-keys-on-the-number-pad")
+        } else {
+            crate::i18n::text("the-number-pad-does-not-work-together-with-shift")
+        }
     }
     fn toggle_group(
         &self,
@@ -1425,7 +1440,7 @@ impl SettingsUi {
                         "feature.useHotKeyToJumpToDesktopNumber.useNumpadDigits",
                         Child,
                         crate::i18n::text("number-pad"),
-                        crate::i18n::text("use-the-1-9-keys-on-the-number-pad"),
+                        self.numpad_description("feature.useHotKeyToJumpToDesktopNumber"),
                     ),
                     self.toggle(
                         c,
@@ -1435,6 +1450,71 @@ impl SettingsUi {
                         crate::i18n::text("use-f1-f9-to-select-the-corresponding-desktop"),
                     ),
                 ],
+            ),
+            group_title(crate::i18n::text("move-a-window-to-a-desktop")),
+            self.toggle_group(
+                c,
+                "feature.useHotKeyToMoveWindowToDesktopNumber",
+                "\u{E8A7}",
+                crate::i18n::text("move-window-shortcuts"),
+                crate::i18n::text("move-the-active-window-to-desktops-1-9"),
+                vec![
+                    self.choice(
+                        c,
+                        "feature.useHotKeyToMoveWindowToDesktopNumber.hotkey",
+                        Child,
+                        crate::i18n::text("modifier-keys"),
+                        crate::i18n::text("hold-these-keys-while-pressing-a-desktop-number"),
+                        &[
+                            ("Ctrl + Shift", "Ctrl + Shift"),
+                            ("Alt + Shift", "Alt + Shift"),
+                            ("Ctrl + Alt", "Ctrl + Alt"),
+                            ("Ctrl + Alt + Shift", "Ctrl + Alt + Shift"),
+                        ],
+                    ),
+                    self.toggle(
+                        c,
+                        "feature.useHotKeyToMoveWindowToDesktopNumber.useDigits",
+                        Child,
+                        crate::i18n::text("number-row"),
+                        crate::i18n::text("use-the-1-9-keys-above-the-letters"),
+                    ),
+                    self.toggle(
+                        c,
+                        "feature.useHotKeyToMoveWindowToDesktopNumber.useNumpadDigits",
+                        Child,
+                        crate::i18n::text("number-pad"),
+                        self.numpad_description("feature.useHotKeyToMoveWindowToDesktopNumber"),
+                    ),
+                    self.toggle(
+                        c,
+                        "feature.useHotKeyToMoveWindowToDesktopNumber.useFunctionKeys",
+                        Child,
+                        crate::i18n::text("function-keys"),
+                        crate::i18n::text("use-f1-f9-to-select-the-corresponding-desktop"),
+                    ),
+                ],
+            ),
+            self.shortcut(
+                c,
+                "feature.useHotKeyToMoveWindowForward",
+                "feature.useHotKeyToMoveWindowForward.hotkey",
+                crate::i18n::text("move-window-to-the-next-desktop"),
+                crate::i18n::text("move-the-active-window-one-desktop-to-the-right"),
+            ),
+            self.shortcut(
+                c,
+                "feature.useHotKeyToMoveWindowBackward",
+                "feature.useHotKeyToMoveWindowBackward.hotkey",
+                crate::i18n::text("move-window-to-the-previous-desktop"),
+                crate::i18n::text("move-the-active-window-one-desktop-to-the-left"),
+            ),
+            self.toggle(
+                c,
+                "feature.followMovedWindow",
+                Card("\u{E8A7}"),
+                crate::i18n::text("follow-moved-windows"),
+                crate::i18n::text("switch-to-the-desktop-a-window-was-moved-to"),
             ),
         ])
     }
