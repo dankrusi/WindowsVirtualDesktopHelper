@@ -60,6 +60,7 @@ impl Snapshot {
 pub struct DesktopManager {
     manager: Com,
     public: Option<Com>,
+    views: Option<Com>,
     profile: &'static Profile,
 }
 impl DesktopManager {
@@ -102,6 +103,7 @@ impl DesktopManager {
                     let mut result = Self {
                         manager: Com::new(manager)?,
                         public: None,
+                        views: None,
                         profile,
                     };
                     if result.snapshot().is_ok() {
@@ -115,6 +117,12 @@ impl DesktopManager {
                         ) >= 0
                         {
                             result.public = Com::new(public).ok();
+                        }
+                        // IApplicationViewCollection, registered as its own service ID.
+                        let views_iid = GUID::from_u128(0x1841c6d74f9d42c0af418747538f10e5);
+                        let mut views = std::ptr::null_mut();
+                        if query(shell.0, &views_iid, &views_iid, &mut views) >= 0 {
+                            result.views = Com::new(views).ok();
                         }
                         super::log(&format!(
                             "Connected to the virtual desktop interface ({})",
@@ -265,6 +273,39 @@ impl DesktopManager {
                 f(self.manager.0, d.0)
             };
             check(hr)
+        }
+    }
+}
+impl DesktopManager {
+    /// The published API only moves windows of this process, so windows of
+    /// other apps go through their application view and MoveViewToDesktop.
+    pub fn move_window(
+        &self,
+        hwnd: windows_sys::Win32::Foundation::HWND,
+        index: usize,
+    ) -> Result<(), String> {
+        let views = self
+            .views
+            .as_ref()
+            .ok_or(crate::i18n::text("window-desktop-api-unavailable"))?;
+        let desktops = self.desktops()?;
+        let d = desktops
+            .get(index)
+            .ok_or(crate::i18n::text("desktop-number-is-out-of-range"))?;
+        unsafe {
+            let mut view = std::ptr::null_mut();
+            // IApplicationViewCollection::GetViewForHwnd.
+            let get: unsafe extern "system" fn(
+                Ptr,
+                windows_sys::Win32::Foundation::HWND,
+                *mut Ptr,
+            ) -> i32 = std::mem::transmute(views.slot(6));
+            check(get(views.0, hwnd, &mut view))?;
+            let view = Com::new(view)?;
+            // MoveViewToDesktop has slot 4 and no monitor argument in every profile.
+            let f: unsafe extern "system" fn(Ptr, Ptr, Ptr) -> i32 =
+                std::mem::transmute(self.manager.slot(4));
+            check(f(self.manager.0, view.0, d.0))
         }
     }
 }

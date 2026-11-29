@@ -31,6 +31,7 @@ Hotkey settings always define an action:
 - ``DesktopForward``
 - ``DesktopBackward``
 - ``PreviousDesktop``
+- ``MoveWindowToDesktop1``, ``MoveWindowToDesktop2``, …, ``MoveWindowToDesktopForward``, ``MoveWindowToDesktopBackward``, ``MoveWindowToPreviousDesktop``
 
 See [Actions Documentation](https://github.com/dankrusi/WindowsVirtualDesktopHelper/blob/main/docs/Actions.md)
 for more information on actions.
@@ -230,3 +231,17 @@ The configuration file also supports other keys through `feature.useHotKeyToJump
 - ``NoName``
 - ``Pa1``
 - ``Clear`` (as v2.1)
+
+### Move a window to a desktop
+
+In Settings → Keyboard shortcuts, enable **Move window shortcuts** to move the active window to desktops 1–9. The default is Ctrl + Shift with the number row, disabled. The complete shortcuts must differ from the number shortcuts that jump to a desktop; equal combinations are rejected.
+
+The number pad only works with modifier keys without Shift, such as Ctrl + Alt: while Num Lock is on, Windows turns Shift + number pad digits into navigation keys like End and Down. With Shift in the modifier keys, the helper does not register number pad shortcuts and Settings dims the Number pad option. This also applies to the number shortcuts that jump to a desktop.
+
+**Move window to the next desktop** and **Move window to the previous desktop** move the active window one desktop to the right or left (defaults Ctrl + Shift + Win + Right and Left, disabled). The window moves and the current desktop stays visible, unless **Follow moved windows** is enabled: then the helper switches to the window's new desktop and keeps it focused. Windows that Windows itself does not allow to move, such as the taskbar or windows of apps running as administrator while the helper is not, stay where they are, and the reason is written to `app.log`.
+
+The configuration file uses `feature.useHotKeyToMoveWindowToDesktopNumber` and its `.hotkey`, `.useDigits`, `.useNumpadDigits` and `.useFunctionKeys` settings, or custom hotkeys with the `MoveWindowToDesktopN` actions:
+
+```
+hotkeys.moveToWork: "Ctrl + Alt + Shift + W = MoveWindowToDesktop2"
+```

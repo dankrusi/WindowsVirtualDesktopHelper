@@ -69,6 +69,34 @@ pub const DEFAULTS: &[(&str, &str)] = &[
         "feature.useHotKeyToJumpToDesktopNumber.useFunctionKeys",
         "false",
     ),
+    ("feature.useHotKeyToMoveWindowToDesktopNumber", "false"),
+    (
+        "feature.useHotKeyToMoveWindowToDesktopNumber.hotkey",
+        "Ctrl + Shift",
+    ),
+    (
+        "feature.useHotKeyToMoveWindowToDesktopNumber.useDigits",
+        "true",
+    ),
+    (
+        "feature.useHotKeyToMoveWindowToDesktopNumber.useNumpadDigits",
+        "true",
+    ),
+    (
+        "feature.useHotKeyToMoveWindowToDesktopNumber.useFunctionKeys",
+        "false",
+    ),
+    ("feature.useHotKeyToMoveWindowForward", "false"),
+    (
+        "feature.useHotKeyToMoveWindowForward.hotkey",
+        "Ctrl + Shift + Win + Right",
+    ),
+    ("feature.useHotKeyToMoveWindowBackward", "false"),
+    (
+        "feature.useHotKeyToMoveWindowBackward.hotkey",
+        "Ctrl + Shift + Win + Left",
+    ),
+    ("feature.followMovedWindow", "false"),
     ("feature.useHotKeyToJumpToPreviousDesktop", "false"),
     (
         "feature.useHotKeyToJumpToPreviousDesktop.hotkey",

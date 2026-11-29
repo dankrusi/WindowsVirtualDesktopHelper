@@ -1,12 +1,16 @@
 # v3.0.3
 
 ## Features
+* Move the active window to desktops 1–9 or one desktop left or right with a keyboard shortcut, for example Ctrl + Shift + 1–9, and optionally follow it there.
 * Related options appear as compact, indented rows inside their parent setting’s card and use muted labels when disabled.
 * The Settings and Configuration Editor windows show the new blue Segoe UI chevron icon.
 * Optionally show the desktop initial in uppercase in the tray.
 * Tray tooltips show the desktop name and number first, followed by the icon’s role, without repeating the app name.
 
 ## Changes
+* Skip number pad shortcuts for modifier keys that include Shift and dim the Number pad option in Settings, because Windows turns Shift + number pad digits into navigation keys while Num Lock is on.
+* Add `feature.useHotKeyToMoveWindowToDesktopNumber` with `.hotkey` (default `Ctrl + Shift`), `.useDigits`, `.useNumpadDigits` and `.useFunctionKeys`, `feature.useHotKeyToMoveWindowForward`/`Backward` (default `Ctrl + Shift + Win + Right`/`Left`), `feature.followMovedWindow`, and `MoveWindowTo<action>` hotkey actions such as `MoveWindowToDesktop2` and `MoveWindowToDesktopForward`.
+* Move windows of other processes through `IApplicationViewCollection::GetViewForHwnd` and `IVirtualDesktopManagerInternal::MoveViewToDesktop`; the published API only moves the helper's own windows.
 * Export English, Simplified Chinese, and Traditional Chinese dark overview illustrations, Store box art, and poster art from Figma as locale-named PNGs in the screenshot gallery.
 * Add Simplified and Traditional Chinese Settings screenshots in light and dark themes, label screenshot filenames by locale, and support language selection in the screenshot script and gallery.
 * Add editable Microsoft Store listing text for all six supported languages and document CSV imports that reuse existing screenshots and artwork.

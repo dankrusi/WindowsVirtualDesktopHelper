@@ -150,12 +150,22 @@ impl App {
         let _ = self.refresh();
     }
     fn execute(&mut self, action: Action) {
+        // Read before refresh(): it can restore focus to another window.
+        let hwnd = unsafe { GetForegroundWindow() };
+        let (move_window, action) = match action {
+            Action::MoveWindow(target) => (true, *target),
+            action => (false, action),
+        };
+        if move_window && hwnd.is_null() {
+            return;
+        }
         if self.refresh().is_err() {
             return;
         }
         let i = self.snapshot.current;
         let target = match action {
             Action::Desktop(n) => Some(n),
+            Action::MoveWindow(_) => None,
             Action::Forward => (i + 1 < self.snapshot.desktops.len()).then_some(i + 1),
             Action::Backward => i.checked_sub(1),
             Action::Previous => self.history.previous(&self.snapshot),
@@ -163,6 +173,21 @@ impl App {
         let Some(n) = target else {
             return;
         };
+        if move_window {
+            let result = self
+                .connection
+                .manager()
+                .ok_or(crate::i18n::text("desktop-connection-is-unavailable").into())
+                .and_then(|m| m.move_window(hwnd, n));
+            // An unmovable window (shell, elevated app) is not a lost connection.
+            if let Err(e) = result {
+                platform::log(&e);
+                return;
+            }
+            if !self.settings.bool("feature.followMovedWindow") {
+                return;
+            }
+        }
         let result = self
             .connection
             .manager()
@@ -181,6 +206,10 @@ impl App {
             }
         } else {
             let _ = self.refresh();
+            if move_window {
+                // The switch focuses the target desktop's last window, not the moved one.
+                unsafe { SetForegroundWindow(hwnd) };
+            }
         }
     }
     fn open_settings(&mut self) {
