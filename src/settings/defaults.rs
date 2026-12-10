@@ -58,6 +58,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("feature.showDesktopStatusOverlay.translucent", "true"),
     ("feature.showDesktopStatusOverlay.showOnAllMonitors", "true"),
     ("feature.showDesktopStatusOverlay.position", "topcenter"),
+    ("feature.showDesktopStatusOverlay.fadeOnHover", "true"),
     ("feature.useHotKeyToJumpToDesktopNumber", "false"),
     ("feature.useHotKeyToJumpToDesktopNumber.hotkey", "Alt"),
     ("feature.useHotKeyToJumpToDesktopNumber.useDigits", "true"),

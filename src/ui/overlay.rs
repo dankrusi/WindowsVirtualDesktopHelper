@@ -5,6 +5,16 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{HiDpi::*, WindowsAndMessaging::*},
 };
+/// Fades the alpha toward its goal at roughly 60 frames per second.
+const FADE_TIMER: usize = 1;
+/// Hides a timed switch overlay once its display time has elapsed.
+const HIDE_TIMER: usize = 2;
+/// Polls the pointer: click-through windows never receive mouse messages.
+const HOVER_TIMER: usize = 3;
+/// Pointer polling interval; fast enough to feel immediate, cheap when idle.
+const HOVER_POLL_MS: u32 = 50;
+/// Alpha change per fade frame.
+const FADE_STEP: u8 = 20;
 /// One appearance model for real overlay windows and the Settings preview.
 pub struct Appearance {
     pub width: i32,
@@ -118,6 +128,8 @@ pub fn preview_pixels(
             ),
             alpha: appearance.opacity,
             target: appearance.opacity,
+            hover_fade: false,
+            hovered: false,
             border: appearance.border,
             radius: (appearance.radius as f64 * scale).round() as i32,
             stroke: scale.round().max(1.) as i32,
@@ -192,6 +204,10 @@ impl Overlays {
                 "feature.showDesktopSwitchOverlay"
             };
             let appearance = Appearance::new(s, status);
+            // Only the always-visible label fades away under the pointer.
+            let hover_fade = status && s.bool("feature.showDesktopStatusOverlay.fadeOnHover");
+            let mut cursor = POINT { x: 0, y: 0 };
+            let has_cursor = GetCursorPos(&mut cursor) != 0;
             let mut monitors = Vec::<(RECT, u32)>::new();
             EnumDisplayMonitors(
                 std::ptr::null_mut(),
@@ -226,6 +242,9 @@ impl Overlays {
                 );
                 let animate = s.bool(&format!("{feature}.animate"));
                 let target = appearance.opacity;
+                // A label recreated under the pointer (e.g. after a desktop
+                // switch) starts hidden instead of flashing in.
+                let hovered = hover_fade && has_cursor && PtInRect(&bounds, cursor) != 0;
                 let state = Box::new(State {
                     label: label.into(),
                     fg: appearance.fg,
@@ -239,8 +258,10 @@ impl Overlays {
                     border: appearance.border,
                     radius: scale(appearance.radius, dpi),
                     stroke: scale(1, dpi).max(1),
-                    alpha: if animate { 0 } else { target },
+                    alpha: if animate || hovered { 0 } else { target },
                     target,
+                    hover_fade,
+                    hovered,
                 });
                 let ptr = Box::into_raw(state);
                 let hwnd = CreateWindowExW(
@@ -290,11 +311,14 @@ impl Overlays {
                 }
                 SetLayeredWindowAttributes(hwnd, 0, (*ptr).alpha, LWA_ALPHA);
                 ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                if animate {
-                    SetTimer(hwnd, 1, 16, None);
+                if animate && !hovered {
+                    SetTimer(hwnd, FADE_TIMER, 16, None);
                 }
                 if let Some(ms) = duration.filter(|ms| *ms > 0) {
-                    SetTimer(hwnd, 2, ms, None);
+                    SetTimer(hwnd, HIDE_TIMER, ms, None);
+                }
+                if hover_fade {
+                    SetTimer(hwnd, HOVER_TIMER, HOVER_POLL_MS, None);
                 }
                 self.windows.push(hwnd);
             }
@@ -313,6 +337,10 @@ struct State {
     font: HFONT,
     alpha: u8,
     target: u8,
+    /// Fade out completely while the pointer is over the window.
+    hover_fade: bool,
+    /// Whether the pointer was over the window at the last poll.
+    hovered: bool,
     border: bool,
     radius: i32,
     stroke: i32,
@@ -394,6 +422,14 @@ unsafe fn paint(dc: HDC, r: RECT, s: &State) {
     );
 }
 
+/// Move one fade frame toward the goal without overshooting it.
+fn fade_step(alpha: u8, goal: u8) -> u8 {
+    if alpha < goal {
+        alpha.saturating_add(FADE_STEP).min(goal)
+    } else {
+        alpha.saturating_sub(FADE_STEP).max(goal)
+    }
+}
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isize {
     if msg == WM_NCCREATE {
         let cs = &*(l as *const CREATESTRUCTW);
@@ -418,16 +454,34 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isiz
             0
         }
         WM_TIMER => {
-            if w == 2 {
-                KillTimer(hwnd, 2);
-                ShowWindow(hwnd, SW_HIDE);
-            } else {
-                (*ptr).alpha = (*ptr).alpha.saturating_add(20).min((*ptr).target);
-                let alpha = (*ptr).alpha;
-                let target = (*ptr).target;
-                SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
-                if alpha == target {
-                    KillTimer(hwnd, 1);
+            let s = &mut *ptr;
+            match w {
+                HIDE_TIMER => {
+                    KillTimer(hwnd, HIDE_TIMER);
+                    ShowWindow(hwnd, SW_HIDE);
+                }
+                HOVER_TIMER => {
+                    // Compare against the window rectangle; the label stays
+                    // click-through, so the content beneath remains usable.
+                    let mut cursor = POINT { x: 0, y: 0 };
+                    let mut rect = std::mem::zeroed();
+                    let hovered = s.hover_fade
+                        && GetCursorPos(&mut cursor) != 0
+                        && GetWindowRect(hwnd, &mut rect) != 0
+                        && PtInRect(&rect, cursor) != 0;
+                    if hovered != s.hovered {
+                        s.hovered = hovered;
+                        SetTimer(hwnd, FADE_TIMER, 16, None);
+                    }
+                }
+                _ => {
+                    // Fade toward the visible opacity, or to nothing while hovered.
+                    let goal = if s.hovered { 0 } else { s.target };
+                    s.alpha = fade_step(s.alpha, goal);
+                    SetLayeredWindowAttributes(hwnd, 0, s.alpha, LWA_ALPHA);
+                    if s.alpha == goal {
+                        KillTimer(hwnd, FADE_TIMER);
+                    }
                 }
             }
             0
@@ -487,6 +541,22 @@ mod tests {
             (340, 40, 16.)
         );
         assert_eq!(status.opacity, 153);
+    }
+    #[test]
+    fn fade_steps_reach_both_goals_without_overshooting() {
+        assert_eq!(fade_step(0, 153), 20);
+        assert_eq!(fade_step(150, 153), 153);
+        assert_eq!(fade_step(153, 0), 133);
+        assert_eq!(fade_step(10, 0), 0);
+        assert_eq!(fade_step(153, 153), 153);
+        let mut alpha = 153;
+        let mut frames = 0;
+        while alpha != 0 {
+            alpha = fade_step(alpha, 0);
+            frames += 1;
+        }
+        // About 130 ms at 16 ms per frame.
+        assert_eq!(frames, 8);
     }
     #[test]
     fn positions_respect_monitor_origin_and_offset() {

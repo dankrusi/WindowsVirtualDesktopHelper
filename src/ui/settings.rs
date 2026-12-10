@@ -1266,7 +1266,16 @@ impl SettingsUi {
                     crate::i18n::text("use-the-same-appearance-across-your-screens"),
                 ),
             ];
-            if !status {
+            if status {
+                // The always-visible label can get in the way of content beneath it.
+                children.push(self.toggle(
+                    c,
+                    "feature.showDesktopStatusOverlay.fadeOnHover",
+                    Child,
+                    crate::i18n::text("fade-out-on-hover"),
+                    crate::i18n::text("hide-the-label-while-the-pointer-is-over-it"),
+                ));
+            } else {
                 children.push(self.number(
                     c,
                     "feature.showDesktopSwitchOverlay.duration",
