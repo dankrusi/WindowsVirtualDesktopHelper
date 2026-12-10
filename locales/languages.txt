@@ -5,3 +5,6 @@ zh-Hant = 繁體中文
 de = Deutsch
 es = Español
 fr = Français
+it = Italiano
+ja = 日本語
+ko = 한국어

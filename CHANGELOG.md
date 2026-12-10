@@ -1,6 +1,8 @@
 # v3.0.3
 
 ## Features
+* Use the app in Italian, Japanese and Korean. Choose them in Settings or let the app follow your Windows language.
+* Japanese, Korean and Traditional Chinese desktop names in the tray and on-screen labels use a font that matches your app language.
 * Related options appear as compact, indented rows inside their parent setting’s card and use muted labels when disabled.
 * The Settings and Configuration Editor windows show the new blue Segoe UI chevron icon.
 * Optionally show the desktop initial in uppercase in the tray.
@@ -8,6 +10,9 @@
 * The always-visible desktop name fades out completely while the mouse pointer is over it, so it never covers what you’re working on. Turned on by default and can be switched off in Settings.
 
 ## Changes
+* Add `it`, `ja` and `ko` Fluent catalogs (all 234 messages), declare them as MSIX resource languages, and support them in the screenshot script. Regional variants such as `it-CH`, `ja-JP` and `ko-KR` resolve to them.
+* Add Italian, Japanese and Korean Microsoft Store listing text, and list all nine built-in languages in the existing listings. The new listings' release notes describe 3.0.3; the existing listings still describe 3.0.2.
+* GDI text rendering tries the script font for the active UI language first when the configured font lacks glyphs: Yu Gothic UI for Japanese, Malgun Gothic for Korean and Microsoft JhengHei UI for Traditional Chinese. Other languages keep the previous order, starting with Microsoft YaHei UI.
 * Export English, Simplified Chinese, and Traditional Chinese dark overview illustrations, Store box art, and poster art from Figma as locale-named PNGs in the screenshot gallery.
 * Add Simplified and Traditional Chinese Settings screenshots in light and dark themes, label screenshot filenames by locale, and support language selection in the screenshot script and gallery.
 * Add editable Microsoft Store listing text for all six supported languages and document CSV imports that reuse existing screenshots and artwork.

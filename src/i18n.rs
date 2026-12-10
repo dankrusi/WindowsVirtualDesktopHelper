@@ -140,6 +140,10 @@ fn current() -> usize {
         value
     }
 }
+/// The active catalog's locale identifier, for example `ja` or `zh-Hant`.
+pub fn locale() -> &'static str {
+    &CATALOGS[current()].locale
+}
 pub fn choices() -> Vec<(String, String)> {
     choices_from(&CATALOGS, text("use-windows-setting"))
 }
@@ -252,6 +256,9 @@ mod tests {
             ("de-CH", "de"),
             ("es-MX", "es"),
             ("fr-CA", "fr"),
+            ("it-CH", "it"),
+            ("ja-JP", "ja"),
+            ("ko-KR", "ko"),
             ("EN-gb", "en-US"),
             ("zh-CN", "zh-Hans"),
             ("zh-SG", "zh-Hans"),
@@ -296,5 +303,10 @@ mod tests {
         assert_eq!(text_in(0, "unknown-key"), "unknown-key");
         let zh = SOURCES.iter().position(|s| s.0 == "zh-Hans").unwrap();
         assert_eq!(text_in(zh, "general"), "常规");
+        // Japanese and Korean are embedded as distinct catalogs, not routed through Chinese.
+        let ja = SOURCES.iter().position(|s| s.0 == "ja").unwrap();
+        assert_eq!(text_in(ja, "general"), "全般");
+        let ko = SOURCES.iter().position(|s| s.0 == "ko").unwrap();
+        assert_eq!(text_in(ko, "general"), "일반");
     }
 }

@@ -361,7 +361,8 @@ mod tests {
         settings.arguments.clear();
         assert_eq!(settings.get("general.language"), "zh-Hant");
         for locale in [
-            "auto", "en-US", "zh-Hans", "zh-Hant", "de", "es", "fr", "fr-CA", "zh-TW",
+            "auto", "en-US", "zh-Hans", "zh-Hant", "de", "es", "fr", "it", "ja", "ko", "fr-CA",
+            "zh-TW",
         ] {
             settings.set("general.language", locale);
             assert!(settings.validate().is_ok(), "{locale}");

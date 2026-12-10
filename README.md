@@ -141,6 +141,9 @@ The following languages are included in the executable:
 | German (Deutsch) | `de` |
 | Spanish (Español) | `es` |
 | French (Français) | `fr` |
+| Italian (Italiano) | `it` |
+| Japanese (日本語) | `ja` |
+| Korean (한국어) | `ko` |
 
 Choose **General → Language**, set `general.language: de` in configuration, or launch with `--general.language de`. The default `auto` follows Windows.
 

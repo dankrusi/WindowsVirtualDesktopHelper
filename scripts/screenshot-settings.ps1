@@ -14,7 +14,7 @@ Usage: screenshot-settings.ps1 [options]
   --no-build        Skip the release build and use the last one.
   --page LIST       Pages to capture: $($pages -join ', ') (default: all).
   --theme LIST      light, dark (default: both).
-  --language LIST   en-US, de, es, fr, zh-Hans, zh-Hant (default: en-US).
+  --language LIST   en-US, de, es, fr, it, ja, ko, zh-Hans, zh-Hant (default: en-US).
   --width PX        Window client width (default: 1080; below 1000 shows the compact pane).
   --height PX       Window client height (default: 780; use more to capture long pages fully).
   --delay MS        Wait after the window appears before capturing (default: 2000).
@@ -26,12 +26,12 @@ $selected = if ($options['page']) { @($options['page']) } else { $pages }
 Assert-Choice 'page' $selected $pages
 $themes = if ($options['theme']) { @($options['theme']) } else { @('light','dark') }
 Assert-Choice 'theme' $themes @('light','dark')
-$supportedLanguages = @('en-US','de','es','fr','zh-Hans','zh-Hant')
+$supportedLanguages = @('en-US','de','es','fr','it','ja','ko','zh-Hans','zh-Hant')
 $languages = if ($options['language']) { @($options['language']) } else { @('en-US') }
 Assert-Choice 'language' $languages $supportedLanguages
 # Use canonical spelling in configuration and filenames, even for case-insensitive input.
 $languages = @($supportedLanguages | Where-Object { $_ -in $languages })
-$languageTitles = @{ 'en-US' = 'English'; de = 'German'; es = 'Spanish'; fr = 'French'; 'zh-Hans' = 'Simplified Chinese'; 'zh-Hant' = 'Traditional Chinese' }
+$languageTitles = @{ 'en-US' = 'English'; de = 'German'; es = 'Spanish'; fr = 'French'; it = 'Italian'; ja = 'Japanese'; ko = 'Korean'; 'zh-Hans' = 'Simplified Chinese'; 'zh-Hant' = 'Traditional Chinese' }
 $width = if ($options['width']) { [int]$options['width'] } else { 1080 }
 $height = if ($options['height']) { [int]$options['height'] } else { 780 }
 # Close to the Mica base colours, so the corners blend in.
@@ -49,7 +49,7 @@ function Write-ScreenshotIndex([string]$Folder) {
         $theme = ''
         if ($stem -match '^(.*)-(light|dark)$') { $stem = $Matches[1]; $theme = $Matches[2] }
         $locale = 'en-US'
-        if ($stem -match '^(.*)-(en-US|de|es|fr|zh-Hans|zh-Hant)$') { $stem = $Matches[1]; $locale = $Matches[2] }
+        if ($stem -match '^(.*)-(en-US|de|es|fr|it|ja|ko|zh-Hans|zh-Hant)$') { $stem = $Matches[1]; $locale = $Matches[2] }
         if (-not $localizedGroups.Contains($locale)) { $localizedGroups[$locale] = [ordered]@{} }
         $groups = $localizedGroups[$locale]
         if (-not $groups.Contains($stem)) { $groups[$stem] = @{} }

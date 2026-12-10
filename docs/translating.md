@@ -4,7 +4,7 @@ The app embeds its UTF-8 Fluent (`.ftl`) catalogs in the executable. Optional fi
 
 ## Edit a translation
 
-Edit the file for your language in `locales/` and submit a GitHub pull request. GitHub's file editor is sufficient for wording changes; no Rust edits are needed. English (`en-US.ftl`) is the reference. The initial translations are ready for native-speaker review, especially regional terminology and Chinese wording.
+Edit the file for your language in `locales/` and submit a GitHub pull request. GitHub's file editor is sufficient for wording changes; no Rust edits are needed. English (`en-US.ftl`) is the reference. The initial translations are ready for native-speaker review, especially regional terminology and Chinese, Japanese and Korean wording.
 
 * Keep the identifier before `=` unchanged, even when the English wording changes.
 * Translate the complete message. Named variables such as `{ $name }` can move anywhere in the sentence; preserve their names and braces.
@@ -44,7 +44,7 @@ The `tray-tooltip` and `tray-reconnecting` messages appear in Windows' length-li
 2. Add `it = Italiano` (or the appropriate identifier and native name) to `locales/languages.txt`.
 3. Translate every message and run `scripts/check.ps1`.
 
-The build discovers catalogs and generates the language selector and embedded resources. Regional variants resolve to a matching supported language; Chinese resolution preserves Hans/Hant, with TW/HK/MO selecting Traditional when no script is specified. Right-to-left languages need additional WinUI layout-direction work and visual validation before shipping; the current six catalogs use left-to-right layouts.
+The build discovers catalogs and generates the language selector and embedded resources. Regional variants resolve to a matching supported language; Chinese resolution preserves Hans/Hant, with TW/HK/MO selecting Traditional when no script is specified. Right-to-left languages need additional WinUI layout-direction work and visual validation before shipping; the current nine catalogs use left-to-right layouts.
 
 ## Validation and collaboration
 

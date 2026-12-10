@@ -79,6 +79,42 @@ unsafe fn create_font(name: &str, size: i32, quality: u8) -> HFONT {
         wide(parts[0]).as_ptr(),
     )
 }
+/// Installed Windows script fonts to try, in order. Chinese, Japanese and Korean
+/// share Han characters but draw many of them differently, so the font for the
+/// app's language comes first and its readers see familiar glyph forms.
+fn fallback_fonts(locale: &str) -> [&'static str; 6] {
+    let mut fonts = [
+        "Microsoft YaHei UI",
+        "Microsoft JhengHei UI",
+        "Yu Gothic UI",
+        "Malgun Gothic",
+        "Segoe UI",
+        "Segoe UI Symbol",
+    ];
+    let preferred = locale
+        .replace('_', "-")
+        .parse::<unic_langid::LanguageIdentifier>()
+        .ok()
+        .and_then(|id| match id.language.as_str() {
+            "ja" => Some(2),
+            "ko" => Some(3),
+            // Traditional Chinese by script, or by region when no script is given.
+            "zh" if id.script.is_some_and(|s| s.as_str() == "Hant")
+                || (id.script.is_none()
+                    && id
+                        .region
+                        .is_some_and(|r| matches!(r.as_str(), "TW" | "HK" | "MO"))) =>
+            {
+                Some(1)
+            }
+            _ => None,
+        });
+    // Move the preferred font to the front, keeping the others in their order.
+    if let Some(index) = preferred {
+        fonts[..=index].rotate_right(1);
+    }
+    fonts
+}
 /// GDI does not consistently link fonts while rasterizing into a DIB. Keep the
 /// requested face when it covers the text, otherwise try installed Windows
 /// script fonts. Checking glyph coverage also rejects unavailable font faces
@@ -125,14 +161,7 @@ pub unsafe fn font(name: &str, size: i32, label: &str, quality: u8) -> HFONT {
     let mut missing_count = missing(best);
     if missing_count != 0 {
         let suffix = name.split_once(',').map_or("", |(_, style)| style);
-        for fallback in [
-            "Microsoft YaHei UI",
-            "Microsoft JhengHei UI",
-            "Yu Gothic UI",
-            "Malgun Gothic",
-            "Segoe UI",
-            "Segoe UI Symbol",
-        ] {
+        for fallback in fallback_fonts(crate::i18n::locale()) {
             let candidate = create_font(&format!("{fallback},{suffix}"), size, quality);
             if candidate.is_null() {
                 continue;
@@ -176,4 +205,33 @@ pub unsafe fn open_url(hwnd: HWND, url: &str) {
         std::ptr::null(),
         SW_SHOWNORMAL,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fallback_fonts;
+    #[test]
+    fn fallback_fonts_prefer_the_app_language_script() {
+        // Each language's font moves to the front; the rest keep their order.
+        assert_eq!(
+            fallback_fonts("ja")[..3],
+            [
+                "Yu Gothic UI",
+                "Microsoft YaHei UI",
+                "Microsoft JhengHei UI"
+            ]
+        );
+        assert_eq!(fallback_fonts("ko")[0], "Malgun Gothic");
+        assert_eq!(fallback_fonts("ko")[4], "Segoe UI");
+        assert_eq!(
+            fallback_fonts("zh-Hant")[..2],
+            ["Microsoft JhengHei UI", "Microsoft YaHei UI"]
+        );
+        assert_eq!(fallback_fonts("zh_TW")[0], "Microsoft JhengHei UI");
+        assert_eq!(fallback_fonts("zh-Hans-HK")[0], "Microsoft YaHei UI");
+        // Other languages keep the default order, led by Simplified Chinese.
+        for locale in ["en-US", "it", "zh-Hans", "not a locale"] {
+            assert_eq!(fallback_fonts(locale)[0], "Microsoft YaHei UI", "{locale}");
+        }
+    }
 }

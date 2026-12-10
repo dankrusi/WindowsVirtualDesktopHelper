@@ -4,11 +4,11 @@
 
 Use `scripts/release.ps1` for Store releases. GitHub Actions builds x64, x86 and ARM64, then combines them into one `.msixupload` downloaded to `dist/store`. See [Releasing](../../docs/releasing.md) and [MSIX packaging](../../docs/msix.md).
 
-The build script fills the version and architecture from the release metadata. The manifest declares all six embedded UI languages; custom translation files do not require rebuilding the package.
+The build script fills the version and architecture from the release metadata. The manifest declares all nine embedded UI languages; custom translation files do not require rebuilding the package.
 
 ## Store listing translations
 
-`listings/*.json` contains editable Store descriptions, features, search terms, release notes, and license text for English, German, Spanish, French, Simplified Chinese, and Traditional Chinese. Keep the English description aligned with the project README, then update the translations. These files describe the Store listing; the app's UI translations live in `locales/`.
+`listings/*.json` contains editable Store descriptions, features, search terms, release notes, and license text for English, German, Spanish, French, Italian, Japanese, Korean, Simplified Chinese, and Traditional Chinese. Keep the English description aligned with the project README, then update the translations. These files describe the Store listing; the app's UI translations live in `locales/`.
 
 The Chinese listings use the reserved names `Virtual Desktop Helper（虚拟桌面助手）` and `Virtual Desktop Helper（虛擬桌面助手）`. Other languages use `Virtual Desktop Helper`.
 
