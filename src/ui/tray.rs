@@ -451,7 +451,7 @@ fn rasterize(
         }
         // Map each physical icon pixel directly to the high-resolution mask.
         // Preserve the aspect ratio and snap the outer ink origin to the pixel grid.
-        let padding = (f64::from(size) * 0.08).round().max(1.);
+        let padding = (f64::from(size) * 0.1).round().max(1.);
         let ink_width = f64::from((right - left).max(0));
         let ink_height = f64::from((bottom - top).max(0));
         let source_step = ink_width.max(ink_height).max(1.) / (f64::from(size) - 2. * padding);

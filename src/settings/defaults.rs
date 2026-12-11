@@ -6,7 +6,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("general.theme", "auto"),
     ("general.language", "auto"),
     ("theme.icons.disabledOpacity", "0.5"),
-    ("theme.icons.font", "Segoe UI"),
+    ("theme.icons.font", "Segoe UI Bold"),
     ("theme.icons.emojiFont", "Segoe UI Symbol"),
     ("theme.icons.symbolsFont", "Segoe UI Symbol"),
     ("theme.icons.iconBG.dark", "black"),
