@@ -213,7 +213,7 @@ impl App {
             Err(e) => platform::report(&e),
         }
     }
-    fn apply(&mut self, s: Settings) -> Result<(), ApplyError> {
+    fn apply(&mut self, s: Settings, defer_refresh: bool) -> Result<(), ApplyError> {
         s.validate()?;
         let bindings = hotkeys::bindings(&s)?;
         let old = self
@@ -248,7 +248,13 @@ impl App {
         }
         crate::i18n::configure(s.get("general.language"));
         self.settings = s;
-        let _ = self.refresh();
+        // WM_COPYDATA runs inside a synchronous cross-process SendMessage; calling
+        // the shell's out-of-process COM API there fails with 0x8001010D.
+        let hwnd = self.hwnd;
+        let refresh = apply_refresh(hwnd, defer_refresh);
+        if refresh {
+            let _ = self.refresh();
+        }
         self.update_ui();
         Ok(())
     }
@@ -598,7 +604,7 @@ unsafe fn dispatch(app: &mut App, hwnd: HWND, msg: u32, w: usize, l: isize) -> i
                 };
                 candidate.config = config;
             }
-            match app.apply(candidate) {
+            match app.apply(candidate, true) {
                 Ok(()) => 1,
                 Err(e) => match e {
                     ApplyError::ShortcutConflict(message) => {
@@ -664,5 +670,135 @@ unsafe fn dispatch(app: &mut App, hwnd: HWND, msg: u32, w: usize, l: isize) -> i
             0
         }
         _ => DefWindowProcW(hwnd, msg, w, l),
+    }
+}
+fn apply_refresh(hwnd: HWND, defer: bool) -> bool {
+    if defer {
+        unsafe {
+            PostMessageW(hwnd, platform::events::DESKTOP_CHANGED, 0, 0);
+        }
+        false
+    } else {
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn deferred_apply_posts_desktop_changed_outside_sync_sendmessage() {
+        struct State {
+            in_send_on_copydata: Cell<bool>,
+            refresh_now_in_copydata: Cell<bool>,
+            in_send_on_refresh: Cell<Option<bool>>,
+        }
+        unsafe extern "system" fn test_proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isize {
+            let state = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const State;
+            if !state.is_null() {
+                match msg {
+                    WM_COPYDATA => {
+                        (*state)
+                            .in_send_on_copydata
+                            .set(InSendMessageEx(std::ptr::null_mut()) != ISMEX_NOSEND);
+                        (*state)
+                            .refresh_now_in_copydata
+                            .set(apply_refresh(hwnd, true));
+                        return 1;
+                    }
+                    platform::events::DESKTOP_CHANGED if w == 0 && l == 0 => {
+                        (*state)
+                            .in_send_on_refresh
+                            .set(Some(InSendMessageEx(std::ptr::null_mut()) != ISMEX_NOSEND));
+                        return 0;
+                    }
+                    _ => {}
+                }
+            }
+            DefWindowProcW(hwnd, msg, w, l)
+        }
+        unsafe {
+            let instance = GetModuleHandleW(std::ptr::null());
+            let class = wide("WVDH.ApplyRefreshTest");
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(test_proc),
+                hInstance: instance,
+                lpszClassName: class.as_ptr(),
+                ..std::mem::zeroed()
+            };
+            RegisterClassW(&wc);
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                class.as_ptr(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                HWND_MESSAGE,
+                std::ptr::null_mut(),
+                instance,
+                std::ptr::null(),
+            );
+            assert!(!hwnd.is_null());
+            let state = State {
+                in_send_on_copydata: Cell::new(false),
+                refresh_now_in_copydata: Cell::new(true),
+                in_send_on_refresh: Cell::new(None),
+            };
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, (&state as *const State) as _);
+
+            // Synchronous caller does not post DESKTOP_CHANGED.
+            assert!(apply_refresh(hwnd, false));
+            let mut msg: MSG = std::mem::zeroed();
+            assert_eq!(PeekMessageW(&mut msg, hwnd, 0, 0, PM_NOREMOVE), 0);
+
+            // Send WM_COPYDATA synchronously from another thread just like Settings.
+            let target = hwnd as usize;
+            let sender = std::thread::spawn(move || {
+                let data = COPYDATASTRUCT {
+                    dwData: ui::settings_process::SETTINGS_MESSAGE,
+                    cbData: 0,
+                    lpData: std::ptr::null_mut(),
+                };
+                let mut reply = 0;
+                let sent = SendMessageTimeoutW(
+                    target as HWND,
+                    WM_COPYDATA,
+                    0,
+                    (&data as *const COPYDATASTRUCT) as isize,
+                    SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                    5000,
+                    &mut reply,
+                );
+                assert_ne!(sent, 0);
+                assert_eq!(reply, 1);
+            });
+
+            // Pump messages until the sender thread completes and the posted refresh runs.
+            let start = std::time::Instant::now();
+            while (!sender.is_finished() || state.in_send_on_refresh.get().is_none())
+                && start.elapsed() < std::time::Duration::from_secs(5)
+            {
+                while PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                if !sender.is_finished() || state.in_send_on_refresh.get().is_none() {
+                    MsgWaitForMultipleObjects(0, std::ptr::null(), 0, 10, QS_ALLINPUT);
+                }
+            }
+            sender.join().unwrap();
+
+            assert!(state.in_send_on_copydata.get());
+            assert!(!state.refresh_now_in_copydata.get());
+            assert_eq!(state.in_send_on_refresh.get(), Some(false));
+
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            DestroyWindow(hwnd);
+        }
     }
 }

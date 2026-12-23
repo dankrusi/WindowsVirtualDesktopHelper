@@ -21,6 +21,7 @@
 
 ## Fixes
 * Smooth uneven edges on tray numbers, initials, and arrows at Windows display scaling levels.
+* Avoid disconnecting and reconnecting the virtual desktop API with `HRESULT 0x8001010D` when applying changes from Settings.
 
 # v3.0.2
 
